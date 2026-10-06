@@ -1,35 +1,35 @@
 # InTouch QuickScript Language Support
 
-Tree-sitter 기반 VSCode extension으로 AVEVA InTouch HMI QuickScript 및 Window Report export 파일의 syntax highlighting 제공.
+A Tree-sitter based VSCode extension that provides syntax highlighting for AVEVA InTouch HMI QuickScript and Window Report export files.
 
 ## Features
 
-- **Tree-sitter 파서** — web-tree-sitter (WASM) 기반 정확한 구문 분석
-- **Semantic Tokens** — `DocumentSemanticTokensProvider`로 테마 친화적 하이라이트
-- **131개 built-in 함수** — String/Math/IO/Window/Alarm/File/Historian/SQL/System 카테고리
-- **TODO/FIXME 마커** — `{ TODO ... }` 주석 내 특수 강조
-- **Case-insensitive** — InTouch는 대소문자를 구분하지 않음
-- **프로젝트 분할** — 한 파일로 export된 InTouch 프로젝트를 윈도우/스크립트별 파일로 분리
+- **Tree-sitter parser** — accurate parsing based on web-tree-sitter (WASM)
+- **Semantic Tokens** — theme-friendly highlighting through `DocumentSemanticTokensProvider`
+- **131 built-in functions** — String/Math/IO/Window/Alarm/File/Historian/SQL/System categories
+- **TODO/FIXME markers** — special emphasis inside `{ TODO ... }` comments
+- **Case-insensitive** — InTouch is not case-sensitive
+- **Project splitting** — splits an InTouch project exported as one file into files per window/script
 
-### 인식되는 파일
-- `.intouch` — 본 확장이 등록한 파일 확장자 (InTouch 자체 표준은 아님). QuickScript 코드를 별도 파일로 작성·관리할 때 사용.
-- `.txt` — 첫 줄이 `Window Report` / `Database Report`로 시작하면 InTouch export로 자동 인식.
+### Recognized files
+- `.intouch` — a file extension registered by this extension (not an InTouch standard). Used for writing and managing QuickScript code as separate files.
+- `.txt` — automatically recognized as an InTouch export when the first line starts with `Window Report` / `Database Report`.
 
-## 지원하는 QuickScript 구문
+## Supported QuickScript syntax
 
-### 선언 / 할당
+### Declaration / assignment
 ```intouch
 DIM motorSpeed INTEGER;
-Batch%Conc = SetPoint;                { % 포함 식별자 }
-HistTrend.ChartLength = 180;          { 태그 속성 할당 }
+Batch%Conc = SetPoint;                { identifier containing % }
+HistTrend.ChartLength = 180;          { tag property assignment }
 ```
 
-### 제어문
+### Control statements
 ```intouch
 IF condition THEN
   ...
 ELSE
-  IF nestedCondition THEN ... ENDIF;  { ELSE IF 는 별도 구성이 아님 }
+  IF nestedCondition THEN ... ENDIF;  { ELSE IF is not a separate construct }
 ENDIF;
 
 FOR i = 1 TO 10 STEP 2
@@ -37,84 +37,84 @@ FOR i = 1 TO 10 STEP 2
 NEXT;
 ```
 
-### Bare command (괄호 없는 built-in)
+### Bare commands (built-ins without parentheses)
 ```intouch
 HideSelf;
 Show "Window";
 Hide "Conveyor";
 Ack ReactLevel;
-ShowHome;              { 사용자 정의 Quickfunction }
+ShowHome;              { user-defined Quickfunction }
 ```
 
-### 표현식
-- 산술: `+`, `-`, `*`, `/`, `^`, `&`, `MOD`
-- 비교: `==`, `<>`, `!=`, `>`, `<`, `>=`, `<=`
-- 논리: `AND`, `OR`, `NOT`, `XOR`
+### Expressions
+- Arithmetic: `+`, `-`, `*`, `/`, `^`, `&`, `MOD`
+- Comparison: `==`, `<>`, `!=`, `>`, `<`, `>=`, `<=`
+- Logical: `AND`, `OR`, `NOT`, `XOR`
 
-### 시스템 변수
-`$Second`, `$DateTime`, `$System`, `$Operator` 등 `$`로 시작하는 모든 변수
+### System variables
+Every variable starting with `$`, such as `$Second`, `$DateTime`, `$System`, `$Operator`
 
-## InTouch 프로젝트 분할
+## Splitting InTouch projects
 
-WindowMaker가 한 파일에 한꺼번에 export한 프로젝트(`.txt`)를 윈도우·스크립트·태그DB 단위 파일로 분리. 원본 파일은 그대로 유지됨.
+Splits a project (`.txt`) that WindowMaker exported all at once into one file into files per window, script, and tag DB. The original file is kept as-is.
 
-### 출력 구조 (예: `docs/samples/demo_1.txt` 입력 시)
+### Output structure (e.g. for input `docs/samples/demo_1.txt`)
 
 ```
-docs/samples/demo_1.txt                                    # 원본 유지
+docs/samples/demo_1.txt                                    # original kept
 docs/samples/demo_1/
 ├── windows/
-│   ├── pctConc.txt                                        # 윈도우별 1파일
-│   ├── Conveyor.txt                                       # %는 'pct'로 치환
-│   └── ... (이하 모든 Window Report)
+│   ├── pctConc.txt                                        # one file per window
+│   ├── Conveyor.txt                                       # % replaced with 'pct'
+│   └── ... (all remaining Window Reports)
 ├── application/
-│   └── while_application_running_every_100_msec.txt       # trigger별 1파일
-├── condition/         ← Condition Script별 1파일 (태그명 기준, 케이스 보존)
-├── data_change/       ← Data Change Script별 1파일 (태그명 기준, 케이스 보존)
-├── key/               ← Key Script별 1파일
-├── quick_functions/   ← QuickFunction별 1파일 (식별자 케이스 보존)
-├── activex_event/     ← ActiveX Event Script별 1파일
-└── database_report.txt                                    # 태그 사전
+│   └── while_application_running_every_100_msec.txt       # one file per trigger
+├── condition/         ← one file per Condition Script (by tag name, case preserved)
+├── data_change/       ← one file per Data Change Script (by tag name, case preserved)
+├── key/               ← one file per Key Script
+├── quick_functions/   ← one file per QuickFunction (identifier case preserved)
+├── activex_event/     ← one file per ActiveX Event Script
+└── database_report.txt                                    # Tagname Dictionary
 ```
 
-각 윈도우 파일에는 그 윈도우의 객체, Link Details, Window Scripts, `Database entries used in "..."`까지 모두 포함.
+Each window file includes the window's objects, Link Details, Window Scripts, and `Database entries used in "..."`.
 
-### 사용법
+### Usage
 
-**VS Code 명령**
+**VS Code commands**
 - Command Palette → `InTouch: Split Project Export…`
-- Explorer에서 `.txt`/`.intouch` 우클릭 → `InTouch: Split Project Export…`
-- 에디터 탭 우클릭 (intouch 언어로 인식되는 파일)
+- Right-click a `.txt`/`.intouch` file in the Explorer → `InTouch: Split Project Export…`
+- Right-click the editor tab (for files recognized as the intouch language)
 
-출력 폴더에 이미 파일이 있으면 모달로 `Overwrite all` / `Cancel` 확인. 진행 로그(시작/진행 중/완료)와 경고는 `Output → InTouch Split` 패널에 출력.
+If the output folder already has files, a modal asks `Overwrite all` / `Cancel`. Progress logs (start/in progress/done) and warnings are written to the `Output → InTouch Split` panel.
 
-원본 파일 인코딩은 VS Code의 `files.encoding` 설정(전역/워크스페이스/폴더/`[intouch]` 언어별 오버라이드)을 그대로 사용해서 읽는다. EUC-KR/CP949로 저장된 export가 깨져 보이면 해당 파일 형식에 맞는 인코딩을 `files.encoding`에 설정한 뒤 분할하면 된다. 분할된 결과 파일도 동일한 인코딩으로 저장된다.
+The original file is read using VS Code's `files.encoding` setting as-is (global/workspace/folder/`[intouch]` language-specific overrides). If an export saved as EUC-KR/CP949 looks garbled, set `files.encoding` to the encoding matching that file and then split it. The split result files are saved with the same encoding.
 
 **CLI**
 ```bash
-npm run compile                                  # 처음 한 번
-npm run split -- docs/samples/demo_1.txt         # 출력 폴더에 파일이 있으면 거부
-npm run split -- docs/samples/demo_1.txt --force # 덮어쓰기
-npm run split -- file1.txt file2.txt             # 여러 파일 일괄
-npm run split -- file1.txt --encoding cp949      # CP949(EUC-KR)로 저장된 파일 읽기, 분할 결과도 CP949로 저장
+npm run compile                                  # once at first
+npm run split -- docs/samples/demo_1.txt         # refuses if the output folder has files
+npm run split -- docs/samples/demo_1.txt --force # overwrite
+npm run split -- file1.txt file2.txt             # several files at once
+npm run split -- file1.txt --encoding cp949      # read a file saved as CP949 (EUC-KR); split results are also saved as CP949
 ```
 
-### 처리되는 형식
+### Handled formats
 
-InTouch가 export하는 모든 최상위 카테고리를 인식:
+Recognizes every top-level category that InTouch exports:
 
-| 카테고리 | banner | 인스턴스 헤더 |
+| Category | Banner | Instance header |
 |---------|--------|--------------|
-| Window Report | `Window Report for "<name>"` | (인스턴스 단위가 곧 윈도우) |
-| Application Scripts | `Application Scripts` | `Application Script:` + 들여쓰기된 `Script <trigger>:` |
+| Window Report | `Window Report for "<name>"` | (the instance unit is the window itself) |
+| Application Scripts | `Application Scripts` | `Application Script:` + indented `Script <trigger>:` |
 | Condition Scripts | `Condition Scripts` | `Condition Script:<name>` |
 | Data Change Scripts | `Data Change Scripts` | `Data Change Script:<tagname>` |
 | Key Scripts | `Key Scripts` | `Key Script:<key>` |
 | QuickFunctions | `QuickFunctions` | `QuickFunction:<name>( ... )` |
 | ActiveX Event Scripts | `ActiveX Event Scripts` | `ActiveX Event Script:<name>` |
-| Database Report | `Database Report Printed On : ...` | (단일 파일) |
+| Database Report | `Database Report Printed On : ...` | (single file) |
 
-CRLF/LF 라인 종결자는 자동 감지·보존. 첫 줄에서 `W`가 누락된 export(`indow Report for ...`)는 자동 보충 + 경고.
+CRLF/LF line terminators are detected and preserved automatically. Exports missing the `W` on the first line (`indow Report for ...`) are fixed automatically + warned about.
 
 ## License
 

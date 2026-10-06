@@ -24,7 +24,7 @@ npm run split -- <file> [--force] [--encoding cp949]   # CLI splitter (requires 
 
 ## Architecture
 
-Full details live in [docs/architecture.md](docs/architecture.md) (what connects to what) and [docs/design.md](docs/design.md) (why, as immutable ADR-style sections — never edit past decisions, only append superseding ones). Read those before making non-trivial changes; the summary below is only an index.
+Full details live in [docs/architecture.md](docs/architecture.md) (what connects to what) and [docs/design.md](docs/design.md) (why, one section per currently valid decision — edit in place when a decision changes; past decisions live in git history). Read those before making non-trivial changes; the summary below is only an index.
 
 The extension has two independent paths from `src/extension.ts`:
 
@@ -34,7 +34,7 @@ The extension has two independent paths from `src/extension.ts`:
 Key facts worth knowing before touching splitter code:
 - `SectionKind` is one of `'window' | 'scriptInstance' | 'databaseReport'`; the 6 script categories (Application/Condition/Data Change/Key/QuickFunction/ActiveX Event) are all `scriptInstance`, configured in `src/splitter/categories.ts`.
 - `parseSections.ts` is a line-by-line state machine with 3 state variables (`currentIdx`, `activeCategory`, `pendingStart`) — see the transition table in architecture.md §3 before modifying it.
-- Adding a new export category is a documented procedure in [docs/contributing.md](docs/contributing.md) ("새 카테고리 추가 절차") — it's an entry in `SCRIPT_CATEGORIES`, not new code, unless the category needs a genuinely new `SectionKind`.
+- Adding a new export category is a documented procedure in [docs/contributing.md](docs/contributing.md#adding-a-new-category) ("Adding a new category") — it's an entry in `SCRIPT_CATEGORIES`, not new code, unless the category needs a genuinely new `SectionKind`.
 - `TOKEN_TYPES`/`TOKEN_MODIFIERS` arrays in `semanticTokensProvider.ts` are order-sensitive (order = numeric ID encoded into `SemanticTokensBuilder`) — always append, never reorder.
 - Error handling convention: domain code (`src/splitter/*`) throws on unrecoverable format errors and accumulates `SplitWarning`s for recoverable ones; the VSCode entry point never lets an error kill the process, the CLI entry point exits non-zero.
 
@@ -42,6 +42,7 @@ Key facts worth knowing before touching splitter code:
 
 This repo intentionally keeps docs close to code and expects them to stay in sync manually (no CI enforcement):
 - Changed the splitter pipeline/state machine or category definitions? Check whether [docs/architecture.md](docs/architecture.md) §3/§4 need updating.
-- Made a non-obvious design decision? Add a new section to [docs/design.md](docs/design.md) (never edit existing sections — mark them "Superseded by §N" instead).
+- Made a non-obvious design decision? Add a section to [docs/design.md](docs/design.md); if it changes an existing decision, rewrite that section in place instead.
 - Small rationale that doesn't need a design doc section: a `// WHY:` code comment (1-2 lines, no HOW, prefix exactly `// WHY:`).
 - Added/changed an export category: also update the format table in [README.md](README.md).
+- [CHANGELOG.md](CHANGELOG.md) is a history document: never edit existing version entries or their dates; only add a new version entry at the top.

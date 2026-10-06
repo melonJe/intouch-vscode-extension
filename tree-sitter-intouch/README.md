@@ -1,14 +1,14 @@
 # tree-sitter-intouch
 
-AVEVA InTouch QuickScript + Window Report export 형식의 tree-sitter grammar.
+A tree-sitter grammar for the AVEVA InTouch QuickScript + Window Report export formats.
 
-상위 패키지(VSCode 확장)에서 WASM으로 로드해 `IntouchSemanticTokensProvider`의 입력으로 쓴다. 전체 구조는 상위 [ARCHITECTURE.md](../docs/architecture.md), 설계 결정은 [DESIGN.md](../docs/design.md) 참조.
+The parent package (the VSCode extension) loads it as WASM and uses it as the input to `IntouchSemanticTokensProvider`. See the parent [ARCHITECTURE.md](../docs/architecture.md) for the overall structure and [DESIGN.md](../docs/design.md) for design decisions.
 
 ---
 
-## `ci()` 헬퍼
+## The `ci()` helper
 
-InTouch는 case-insensitive 언어다 — `IF`/`if`/`If`/`iF`가 모두 같은 키워드. tree-sitter 1.x는 정규식 inline `(?i)` 플래그를 지원하지 않으므로, [grammar.js](grammar.js)의 `ci()` 헬퍼가 글자별로 `[lL]` 형태의 character class를 만든다.
+InTouch is a case-insensitive language — `IF`/`if`/`If`/`iF` are all the same keyword. tree-sitter 1.x does not support the inline regex `(?i)` flag, so the `ci()` helper in [grammar.js](grammar.js) builds a character class of the form `[lL]` for each letter.
 
 ```js
 function ci(word) {
@@ -22,78 +22,78 @@ function ci(word) {
 }
 ```
 
-`kw()`는 `ci()`를 감싸 `alias`로 안정적인 노드 이름(예: `"DIM"`)을 부여 — highlights query가 `(declaration "DIM" @keyword)` 같은 패턴으로 안전하게 캡처할 수 있게 한다.
+`kw()` wraps `ci()` and gives a stable node name (e.g. `"DIM"`) through `alias` — so the highlights query can capture safely with patterns such as `(declaration "DIM" @keyword)`.
 
 ---
 
-## `BUILTIN_FUNCTIONS` 동기화 규약
+## `BUILTIN_FUNCTIONS` sync convention
 
-`grammar.js`의 `BUILTIN_FUNCTIONS` 배열(현재 131개, 9개 카테고리)은 **상위 [src/semanticTokensProvider.ts](../src/semanticTokensProvider.ts)의 `BUILTIN_FUNCTIONS` `Set`과 1:1 일치해야 한다**.
+The `BUILTIN_FUNCTIONS` array in `grammar.js` (currently 131 entries in 9 categories) **must match the `BUILTIN_FUNCTIONS` `Set` in the parent [src/semanticTokensProvider.ts](../src/semanticTokensProvider.ts) 1:1**.
 
-- grammar 쪽은 *문서 목적*만 수행 — 빌트인 이름을 기록해 둘 뿐, parsing rule은 일반 `identifier`로 받는다.
-- 분류(`@function + defaultLibrary`)는 JS 쪽 `resolveMapping()`이 lowercase 비교로 결정한다.
-- **둘 중 하나만 추가하면 분류 누락**. 새 빌트인 추가 시 양쪽 모두 갱신.
+- The grammar side serves *documentation purposes* only — it just records the built-in names, and the parsing rule accepts them as plain `identifier`s.
+- Classification (`@function + defaultLibrary`) is decided by `resolveMapping()` on the JS side with a lowercase comparison.
+- **Adding to only one side causes missing classifications**. When adding a new built-in, update both sides.
 
-**왜 grammar.js에 두는가**: 향후 grammar에서 빌트인 이름을 직접 참조하는 rule(예: `command_statement`의 인자 형태별 분기)이 생길 가능성을 열어 두기 위해서다. 현재는 redundancy.
+**Why keep it in grammar.js**: to leave room for future grammar rules that reference built-in names directly (e.g. branching on argument shape in `command_statement`). For now it is redundancy.
 
-`BARE_COMMANDS`도 동일한 규약 — `BARE_COMMAND_KEYWORDS`와 동기화.
+`BARE_COMMANDS` follows the same convention — kept in sync with `BARE_COMMAND_KEYWORDS`.
 
 ---
 
-## 빌드와 테스트
+## Build and tests
 
-**WASM 빌드 (Docker 필요)**:
+**WASM build (Docker required)**:
 
 ```bash
 npx tree-sitter generate
 npx tree-sitter build --wasm
 ```
 
-`tree-sitter build --wasm`은 emscripten 컨테이너를 띄워 C 소스를 wasm으로 컴파일한다. 산출물 `tree-sitter-intouch.wasm`은 상위 패키지가 [package.json](../package.json)의 `build:parser` 스크립트에서 `out/`으로 복사한다.
+`tree-sitter build --wasm` starts an emscripten container and compiles the C sources to wasm. The parent package copies the output `tree-sitter-intouch.wasm` to `out/` in the `build:parser` script of [package.json](../package.json).
 
-**Corpus 테스트**:
+**Corpus tests**:
 
 ```bash
 npx tree-sitter test
 ```
 
-[test/corpus/quickscript.txt](test/corpus/quickscript.txt)에 케이스가 정의돼 있다. 새 케이스 추가는 표준 tree-sitter test 형식을 따른다:
+The cases are defined in [test/corpus/quickscript.txt](test/corpus/quickscript.txt). New cases follow the standard tree-sitter test format:
 
 ```
 =========================================
-설명적 케이스 이름
+Descriptive case name
 =========================================
-입력 코드
+Input code
 ---
-(기대 트리)
+(expected tree)
 ```
 
-**언제 corpus 테스트가 필요한가**:
-- grammar 룰을 변경하거나 새 룰을 추가했을 때
-- 우선순위(`prec`) 조정 후 회귀 방지
-- Window Report metadata 토큰의 새 패턴을 처리할 때
+**When corpus tests are needed**:
+- When changing a grammar rule or adding a new one
+- To prevent regressions after adjusting precedence (`prec`)
+- When handling a new pattern of Window Report metadata tokens
 
-splitter 동작만 영향받는 변경은 splitter 쪽에서 검증(현재 단위테스트 인프라 없음, 수동 회귀).
+Changes that affect only splitter behavior are verified on the splitter side (no unit test infrastructure currently; manual regression).
 
 ---
 
-## Grammar 구조 한눈에
+## Grammar structure at a glance
 
-[grammar.js](grammar.js)는 두 종류의 입력을 한 grammar로 처리한다:
+[grammar.js](grammar.js) handles two kinds of input with one grammar:
 
-| 입력 | 처리 |
+| Input | Handling |
 |---|---|
-| `.intouch` (순수 QuickScript) | `statement` rule들이 단단하게 매칭 |
-| `.txt` (Window Report export) | `_top_item`이 well-known 헤더(`window_report_header`, `application_scripts_marker` 등)를 먼저 시도, 실패 시 `_meta_token`이 negative precedence로 느슨하게 토크나이즈 |
+| `.intouch` (pure QuickScript) | `statement` rules match strictly |
+| `.txt` (Window Report export) | `_top_item` first tries well-known headers (`window_report_header`, `application_scripts_marker`, etc.); on failure `_meta_token` tokenizes loosely with negative precedence |
 
-**핵심 패턴**:
-- `_meta_token`은 `prec(-10, ...)` — 진짜 QuickScript 구조가 매칭 가능하면 그쪽이 항상 이긴다.
-- Window Report 메타데이터는 식별자/숫자/문자열 단위로만 캡처되고, 의미 분류(예: "이 identifier는 property key다")는 [queries/highlights.scm](queries/highlights.scm)이 부모 노드 패턴(`(source_file (identifier) @label)`)으로 결정.
+**Key patterns**:
+- `_meta_token` is `prec(-10, ...)` — whenever real QuickScript structure can match, it always wins.
+- Window Report metadata is captured only as identifier/number/string units, and semantic classification (e.g. "this identifier is a property key") is decided by [queries/highlights.scm](queries/highlights.scm) through parent node patterns (`(source_file (identifier) @label)`).
 
 ---
 
-## 자주 부딪히는 함정
+## Common pitfalls
 
-- **`tree-sitter generate` 후 `compile` 빠뜨림**: WASM은 새로 만들어졌지만 TS 쪽 캐시를 안 거치면 dev 환경에서 구버전 wasm이 로드됨. 항상 `build:parser`가 `cp ... ../out/`까지 끝나는지 확인.
-- **Docker 미실행**: `tree-sitter build --wasm`이 조용히 실패하지 않고 에러를 뱉지만, 메시지에 docker daemon 언급이 없을 수 있다. `docker info`로 먼저 확인.
-- **Predicate 정규식**: highlights.scm의 `#match?`는 native regex (pcre 아님)라 inline `(?i)` 안 됨. 대소문자 처리는 [src/semanticTokensProvider.ts](../src/semanticTokensProvider.ts)의 `resolveMapping()`에 위임.
+- **Forgetting `compile` after `tree-sitter generate`**: the WASM is rebuilt, but without going through the TS side the dev environment loads the old wasm. Always confirm that `build:parser` finishes all the way through `cp ... ../out/`.
+- **Docker not running**: `tree-sitter build --wasm` does not fail silently and prints an error, but the message may not mention the docker daemon. Check with `docker info` first.
+- **Predicate regexes**: `#match?` in highlights.scm uses native regex (not PCRE), so inline `(?i)` does not work. Case handling is delegated to `resolveMapping()` in [src/semanticTokensProvider.ts](../src/semanticTokensProvider.ts).
