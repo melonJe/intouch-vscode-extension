@@ -2,6 +2,18 @@
 
 All notable changes to this project are recorded in this file. The format follows [Keep a Changelog](https://keepachangelog.com/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.6.1] — 2026-12-29
+
+### Fixed
+
+- **Removed blank lines at the start of split output files**: the blank lines that followed a removed header, trigger label, or `{` used to remain as the first lines of the file. Blank lines between code paragraphs are kept, and each file still ends with one line break.
+
+### Related files
+
+- `src/splitter/parseSections.ts`
+
+---
+
 ## [2.6.0] — 2026-12-29
 
 ### Changed
