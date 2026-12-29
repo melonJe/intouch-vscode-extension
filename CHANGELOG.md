@@ -2,6 +2,18 @@
 
 All notable changes to this project are recorded in this file. The format follows [Keep a Changelog](https://keepachangelog.com/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] — 2026-12-29
+
+### Changed
+
+- **Removed trailing whitespace from every line of all split output files**: applies to windows, scripts, and the database report. Whitespace-only lines become empty lines, and blank lines between code paragraphs are kept. The original line endings (CRLF/LF) are kept.
+
+### Related files
+
+- `src/splitter/parseSections.ts`
+
+---
+
 ## [2.5.0] — 2026-09-21
 
 ### Changed
