@@ -79,7 +79,7 @@ WriteOutcome { written, cancelled }
 
 ## 3. parseSections state machine
 
-[src/splitter/parseSections.ts:115-302](../src/splitter/parseSections.ts#L115-L302) is a simple accumulator that scans the text line by line and builds up a `Pending` array. It has 3 state variables:
+[src/splitter/parseSections.ts:115-303](../src/splitter/parseSections.ts#L115-L303) is a simple accumulator that scans the text line by line and builds up a `Pending` array. It has 3 state variables:
 
 | Variable | Meaning | When it changes |
 |---|---|---|
@@ -116,7 +116,7 @@ InTouch exports sometimes lose the `W` on the first line and start with `indow R
 
 In the final mapping of `parseSections`, in order:
 
-1. Filter out `LAST_MODIFIED` lines (all sections)
+1. Strip trailing whitespace from every line and filter out `LAST_MODIFIED` lines (all sections). Blank lines between code paragraphs are kept
 2. If the category has `bodyStartField`, cut from its first match (`trimToBodyStart`) — for exports where a copy duplicating a body field appears after the instance header (the repeated condition expression in Condition Scripts). **With no match, the original is kept**
 3. If the category has `stripFieldLine`, remove matching lines (`stripFieldLines`) — for field lines repeating information already shown in the file name (a Key Script's `Key: <combo>`, a Condition Script's `Comment:`). If both sides of a removed line are blank, one trailing blank line is removed too
 4. For `scriptInstance`, apply `dedentScriptBodies(slice, preserveLabels)` — `preserveLabels` is whether the category has `nameField`

@@ -273,6 +273,7 @@ export function parseSections(text: string): ParseResult {
         : undefined;
       let slice = lines
         .slice(p.startLine, p.endLine + 1)
+        .map((ln) => ln.trimEnd())
         .filter((ln) => !LAST_MODIFIED.test(ln));
       if (cat?.bodyStartField) slice = trimToBodyStart(slice, cat.bodyStartField);
       if (cat?.stripFieldLine) slice = stripFieldLines(slice, cat.stripFieldLine);

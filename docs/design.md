@@ -113,7 +113,9 @@ Where the body starts splits into two cases by category:
 
 **Context**: including section header lines (`Application Script:`, `Condition Script: TAG`, `QuickFunction:FuncName( )`) in the output makes the first line of every output file a header, and QuickFunction/ActiveX files also get the `FuncName( )   {` signature line and the closing `}` in their body. This information is already known from the file and folder names, so it is redundant noise.
 
-**Decision**: remove headers/wrappers in 3 steps.
+**Decision**: strip trailing whitespace from every line first (all sections, including `window` and `databaseReport`), so whitespace-only lines become empty and the trailing blank line removal catches them. Blank lines between code paragraphs are kept because they carry the author's structure. Lines are trimmed individually rather than with a `\s+\n` regex on the joined text, because `\s` also matches `\n` and `\r`: it would delete blank lines and turn CRLF into LF.
+
+Then remove headers/wrappers in 3 steps.
 
 1. **Exclude the instance header line**: set the `startLine` of `scriptInstance` sections to `i + 1` (slice from the line after header line `i`). Since the previous section's `endLine` is computed from `startLine - 1`, pass a separate `closeBefore` parameter (`i - 1`) to `openSection` to separate the boundaries.
 
@@ -168,7 +170,7 @@ After the instance line comes a multi-line boolean condition expression instead 
 - When the instance line is empty and the category defines `nameField`, a section opens immediately without waiting for a trigger line, with its name left as an empty string ([parseSections.ts:226-229](../src/splitter/parseSections.ts#L226-L229)).
 - While scanning the body, when a line matches the `nameField` regex (the `Comment:` line) and the text is not empty, the name is filled in at that point ([parseSections.ts:242-248](../src/splitter/parseSections.ts#L242-L248)).
 - If the name is still empty when the section closes (`closeAt`) (no Comment / empty value), it is auto-generated as `${fallbackNamePrefix}_${n}` — for `condition`, `Condition_1`, `Condition_2`... (`fallbackNamePrefix: 'Condition'` is set so it starts with a capital letter, unlike the folder name `condition`).
-- The `Script <trigger>:` labels are **not removed** from the final output, for `nameField` categories only — several triggers are merged into one file, so without the labels you could not tell which code belongs to which trigger ([parseSections.ts:280-284](../src/splitter/parseSections.ts#L280-L284)).
+- The `Script <trigger>:` labels are **not removed** from the final output, for `nameField` categories only — several triggers are merged into one file, so without the labels you could not tell which code belongs to which trigger ([parseSections.ts:281-285](../src/splitter/parseSections.ts#L281-L285)).
 - Cases whose instance line carries the name directly (`Condition Script: GROUP_CONFIRM_1`) take the name from the instance line — `raw !== ''`, so they do not take the branch above. However, the output shape (§9) applies per category, so it applies to named instances as well.
 
 **Consequences**:
@@ -187,7 +189,7 @@ After the instance line comes a multi-line boolean condition expression instead 
 **Decision**: use two category fields and one dedent mode.
 
 - **`bodyStartField`** (`condition` = `/^\s*Condition:/i`): output starts at the first match of this pattern. The header copy before it is discarded. **With no match, the slice is left as-is** — a safety net so that exports with a different header structure are not wiped out entirely, and no warning is produced either (no new `SplitWarningCode` for a case never observed).
-- **`stripFieldLine`** (`condition` = `/^\s*Comment:/i`): uses the same field as Key Scripts. Removing only the field line would leave the blank lines around it doubled, so when both sides are blank, the following one is removed too. Blank lines are judged with `.trim() === ''`, not `=== ''` — InTouch exports often have whitespace-only lines.
+- **`stripFieldLine`** (`condition` = `/^\s*Comment:/i`): uses the same field as Key Scripts. Removing only the field line would leave the blank lines around it doubled, so when both sides are blank, the following one is removed too.
 - **`dedentScriptBodies(slice, preserveLabels)`**: `nameField` categories move each whole trigger block (label + body) left **only by the label's indentation**. Label 8 spaces, body 16 spaces → label 0, body 8. Categories that remove labels (Application, Key) go to column 0 through the `dedentByMin` path.
 
 **Consequences**:
