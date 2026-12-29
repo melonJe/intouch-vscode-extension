@@ -79,7 +79,7 @@ WriteOutcome { written, cancelled }
 
 ## 3. parseSections state machine
 
-[src/splitter/parseSections.ts:115-303](../src/splitter/parseSections.ts#L115-L303) is a simple accumulator that scans the text line by line and builds up a `Pending` array. It has 3 state variables:
+[src/splitter/parseSections.ts:123-311](../src/splitter/parseSections.ts#L123-L311) is a simple accumulator that scans the text line by line and builds up a `Pending` array. It has 3 state variables:
 
 | Variable | Meaning | When it changes |
 |---|---|---|
@@ -106,11 +106,11 @@ WriteOutcome { written, cancelled }
 
 ### Recovering orphan instances
 
-When an instance line is encountered while `activeCategory === undefined` ([src/splitter/parseSections.ts:210-222](../src/splitter/parseSections.ts#L210-L222)) — to handle exports missing a banner, the category is inferred backwards from the instance regexes and a warning (`orphan_script_instance`) is recorded.
+When an instance line is encountered while `activeCategory === undefined` ([src/splitter/parseSections.ts:218-230](../src/splitter/parseSections.ts#L218-L230)) — to handle exports missing a banner, the category is inferred backwards from the instance regexes and a warning (`orphan_script_instance`) is recorded.
 
 ### Filling in a missing `W` on the first line
 
-InTouch exports sometimes lose the `W` on the first line and start with `indow Report for ...`. [src/splitter/parseSections.ts:153-162](../src/splitter/parseSections.ts#L153-L162) adds the `W` back automatically and raises a warning (`truncated_first_line`).
+InTouch exports sometimes lose the `W` on the first line and start with `indow Report for ...`. [src/splitter/parseSections.ts:161-170](../src/splitter/parseSections.ts#L161-L170) adds the `W` back automatically and raises a warning (`truncated_first_line`).
 
 ### Post-processing (building the section text)
 
@@ -121,12 +121,12 @@ In the final mapping of `parseSections`, in order:
 3. If the category has `stripFieldLine`, remove matching lines (`stripFieldLines`) — for field lines repeating information already shown in the file name (a Key Script's `Key: <combo>`, a Condition Script's `Comment:`). If both sides of a removed line are blank, one trailing blank line is removed too
 4. For `scriptInstance`, apply `dedentScriptBodies(slice, preserveLabels)` — `preserveLabels` is whether the category has `nameField`
 5. For `scriptInstance` whose category does **not** have `nameField`, filter out `TRIGGER_LABEL` (`Script ...:`) lines — `nameField` categories (Condition, etc.) merge several triggers into one file, so the labels are kept to tell them apart
-6. Remove trailing blank lines
+6. Remove leading and trailing blank lines (`trimBlankEdges`)
 7. For `stripBraceWrapper` categories (QuickFunction, ActiveX), remove the first line (`FuncName( )   {`) and the last line (`}`)
-8. Clean up trailing blank lines again
-9. Join with the original line terminator (`\r\n` / `\n`)
+8. Remove leading and trailing blank lines again — removing the wrapper exposes the blank lines inside it
+9. Join with the original line terminator (`\r\n` / `\n`) and end the file with one terminator
 
-**Order dependency**: step 6 (removing trailing blank lines) must come before step 7 (`stripBraceWrapper`) for the `}` pattern match to work.
+**Order dependency**: step 6 (removing leading and trailing blank lines) must come before step 7 (`stripBraceWrapper`) for the `{` and `}` pattern matches to work.
 
 ### Two dedent modes
 

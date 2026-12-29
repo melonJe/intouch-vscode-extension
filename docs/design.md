@@ -77,7 +77,7 @@ If it fired just because a category defines `triggerFallback`, the multiple trig
 2. Sections named after triggers, such as `On_False` and `On_True`, would collide on file names with other instances (with different names)
 3. Deduplication would yield `on_true.txt`, `on_true_2.txt`, ..., losing the instance name information
 
-**Decision**: `triggerFallback` fires only when `pendingStart !== undefined` ([parseSections.ts:255](../src/splitter/parseSections.ts#L255)). `pendingStart` is the signal that "an empty instance line was encountered", so trigger lines act as a substitute for the instance name only when this signal is present. While a named instance is open, trigger lines are absorbed as part of the body.
+**Decision**: `triggerFallback` fires only when `pendingStart !== undefined` ([parseSections.ts:263](../src/splitter/parseSections.ts#L263)). `pendingStart` is the signal that "an empty instance line was encountered", so trigger lines act as a substitute for the instance name only when this signal is present. While a named instance is open, trigger lines are absorbed as part of the body.
 
 **Consequences**:
 - The body of a named instance is preserved as one section — multiple trigger blocks go into one file.
@@ -94,7 +94,7 @@ Where the body starts splits into two cases by category:
 - **Application/Condition/Data Change/Key**: there is a `        Script <trigger>:` label, and the body starts on the next line.
 - **QuickFunction/ActiveX Event Script**: there is no trigger label, and the body sits inside a `{ ... }` block (e.g. the body starts on the line after `L2S212InputClear( )   {`).
 
-**Decision**: `dedentScriptBodies()` in [parseSections.ts:70-93](../src/splitter/parseSections.ts#L70-L93) branches into two paths:
+**Decision**: `dedentScriptBodies()` in [parseSections.ts:78-101](../src/splitter/parseSections.ts#L78-L101) branches into two paths:
 
 - **Trigger-anchor path**: if the section contains at least one `TRIGGER_LABEL` match, each body block runs from the line after a trigger line to just before the next trigger line. For categories that remove labels, each body block is dedented with `dedentByMin(body, skipColumnZero=false)` — treating every line the same on the assumption that body blocks contain no column-0 lines. `nameField` categories, which keep labels, are shifted differently (§9).
 - **Fallback path**: if there is no trigger label, `dedentByMin(lines, skipColumnZero=true)` is applied to the whole section — excluding column-0 lines (the instance header `QuickFunction: ...`, the function signature `L2S212InputClear( )   {`, the closing `}`) from both the minimum calculation and the dedent.
@@ -113,7 +113,7 @@ Where the body starts splits into two cases by category:
 
 **Context**: including section header lines (`Application Script:`, `Condition Script: TAG`, `QuickFunction:FuncName( )`) in the output makes the first line of every output file a header, and QuickFunction/ActiveX files also get the `FuncName( )   {` signature line and the closing `}` in their body. This information is already known from the file and folder names, so it is redundant noise.
 
-**Decision**: strip trailing whitespace from every line first (all sections, including `window` and `databaseReport`), so whitespace-only lines become empty and the trailing blank line removal catches them. Blank lines between code paragraphs are kept because they carry the author's structure. Lines are trimmed individually rather than with a `\s+\n` regex on the joined text, because `\s` also matches `\n` and `\r`: it would delete blank lines and turn CRLF into LF.
+**Decision**: strip trailing whitespace from every line first (all sections, including `window` and `databaseReport`), so whitespace-only lines become empty and the leading/trailing blank line removal (`trimBlankEdges`) catches them. Blank lines between code paragraphs are kept because they carry the author's structure. Lines are trimmed individually rather than with a `\s+\n` regex on the joined text, because `\s` also matches `\n` and `\r`: it would delete blank lines and turn CRLF into LF.
 
 Then remove headers/wrappers in 3 steps.
 
@@ -121,12 +121,13 @@ Then remove headers/wrappers in 3 steps.
 
 2. **Remove trigger label lines**: after the dedent, remove lines matching the `TRIGGER_LABEL` pattern (`Script ...:`) with `filter`. However, `nameField` categories keep the labels (§8). The first trigger section of an Application Script excludes the trigger line itself from the slice with `startLine: pendingStart + 1`, and later trigger sections open including the label line and are cleaned by this filter.
 
-3. **Remove the `{...}` wrapper** (`stripBraceWrapper`): QuickFunction and ActiveX Event Script bodies are wrapped in `FuncName( )   {` … `}`. When the category in `categories.ts` has the `stripBraceWrapper: true` flag, after removing trailing blank lines, the first line (matching `/\{\s*$/`) and the last line (matching `/^\s*\}\s*$/`) are removed with `slice`.
+3. **Remove the `{...}` wrapper** (`stripBraceWrapper`): QuickFunction and ActiveX Event Script bodies are wrapped in `FuncName( )   {` … `}`. When the category in `categories.ts` has the `stripBraceWrapper: true` flag, after removing leading and trailing blank lines, the first line (matching `/\{\s*$/`) and the last line (matching `/^\s*\}\s*$/`) are removed with `slice`.
 
 **Consequences**:
 - Only the pure code body remains in output files — the file and folder names replace the header information.
 - `openSection` takes the `closeBefore` parameter. The `window`, `databaseReport`, and `scriptInstance` calls all pass `i - 1` explicitly.
-- Trailing blank line removal must come **before** `stripBraceWrapper` for the `}` match to work — mind the order dependency.
+- Leading/trailing blank line removal must come **before** `stripBraceWrapper` for the `{` and `}` matches to work, and again after it — the blank lines that followed a removed header, label, or `{` would otherwise become the first lines of the file.
+- Every output file still ends with one line terminator, which editors display as an empty last line.
 - `window` and `databaseReport` sections are not subject to header removal (keeping their value as structural documents).
 
 ---
@@ -167,10 +168,10 @@ After the instance line comes a multi-line boolean condition expression instead 
 
 **Decision**: use the `nameField`/`fallbackNamePrefix` fields of [categories.ts](../src/splitter/categories.ts) for the `condition` category. `condition` does not define `triggerFallback`.
 
-- When the instance line is empty and the category defines `nameField`, a section opens immediately without waiting for a trigger line, with its name left as an empty string ([parseSections.ts:226-229](../src/splitter/parseSections.ts#L226-L229)).
-- While scanning the body, when a line matches the `nameField` regex (the `Comment:` line) and the text is not empty, the name is filled in at that point ([parseSections.ts:242-248](../src/splitter/parseSections.ts#L242-L248)).
+- When the instance line is empty and the category defines `nameField`, a section opens immediately without waiting for a trigger line, with its name left as an empty string ([parseSections.ts:234-237](../src/splitter/parseSections.ts#L234-L237)).
+- While scanning the body, when a line matches the `nameField` regex (the `Comment:` line) and the text is not empty, the name is filled in at that point ([parseSections.ts:250-256](../src/splitter/parseSections.ts#L250-L256)).
 - If the name is still empty when the section closes (`closeAt`) (no Comment / empty value), it is auto-generated as `${fallbackNamePrefix}_${n}` — for `condition`, `Condition_1`, `Condition_2`... (`fallbackNamePrefix: 'Condition'` is set so it starts with a capital letter, unlike the folder name `condition`).
-- The `Script <trigger>:` labels are **not removed** from the final output, for `nameField` categories only — several triggers are merged into one file, so without the labels you could not tell which code belongs to which trigger ([parseSections.ts:281-285](../src/splitter/parseSections.ts#L281-L285)).
+- The `Script <trigger>:` labels are **not removed** from the final output, for `nameField` categories only — several triggers are merged into one file, so without the labels you could not tell which code belongs to which trigger ([parseSections.ts:289-293](../src/splitter/parseSections.ts#L289-L293)).
 - Cases whose instance line carries the name directly (`Condition Script: GROUP_CONFIRM_1`) take the name from the instance line — `raw !== ''`, so they do not take the branch above. However, the output shape (§9) applies per category, so it applies to named instances as well.
 
 **Consequences**:

@@ -67,6 +67,14 @@ function trimToBodyStart(lines: string[], pattern: RegExp): string[] {
   return at > 0 ? lines.slice(at) : lines;
 }
 
+function trimBlankEdges(lines: string[]): string[] {
+  let start = 0;
+  let end = lines.length;
+  while (start < end && lines[start] === '') start++;
+  while (end > start && lines[end - 1] === '') end--;
+  return lines.slice(start, end);
+}
+
 function dedentScriptBodies(lines: string[], preserveLabels: boolean): string[] {
   const hasTrigger = lines.some((ln) => TRIGGER_LABEL.test(ln));
   if (!hasTrigger) return dedentByMin(lines, true);
@@ -283,12 +291,12 @@ export function parseSections(text: string): ParseResult {
       if (p.kind === 'scriptInstance' && !cat?.nameField) {
         slice = slice.filter((ln) => !TRIGGER_LABEL.test(ln));
       }
-      while (slice.length > 1 && slice[slice.length - 1] === '') slice.pop();
+      slice = trimBlankEdges(slice);
       if (cat?.stripBraceWrapper) {
         if (slice.length > 0 && /\{\s*$/.test(slice[0])) slice = slice.slice(1);
         if (slice.length > 0 && /^\s*\}\s*$/.test(slice[slice.length - 1])) slice = slice.slice(0, -1);
       }
-      while (slice.length > 1 && slice[slice.length - 1] === '') slice.pop();
+      slice = trimBlankEdges(slice);
       return {
         kind: p.kind,
         name: p.name,
